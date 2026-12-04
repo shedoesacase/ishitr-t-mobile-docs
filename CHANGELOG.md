@@ -4,39 +4,7 @@
 
 ---
 ## Неопубликованное
-### ➕ Добавлено
-* **Generator_Service_API.yaml:**
-	* Добавлена аутентификация по API-ключу для всех эндпоинтов управления генератором.
-	* Добавлены публичные эндпоинты `GET /health` и `GET /ready`.
-	* В запрос запуска аномалии добавлено обязательное поле `user_limits` — массив снимков личных лимитов пользователя для расчёта объёма аномалии.
-	* Добавлена схема `UserLimitSnapshot` в `components/schemas`.
-* **Generator_Concept_and_Architecture.md:**
-	* Уточнён сценарий аномального роста: генератор получает снимок личных лимитов и рассчитывает объём аномалии от 15 до 50% переданного лимита.
-* **Mobile_App_API.yaml:**
-	* Добавлен `GET /api/v1/users/search?phone=...` — поиск пользователя по номеру телефона для приглашения в группу.
-	* Добавлен агрегированный `GET /api/v1/groups/{group_id}/limits` с ролевой фильтрацией.
-	* Добавлен `PUT /api/v1/groups/{group_id}/limits` — обновление лимитов нескольких участников за один запрос (только OWNER).
-	* В `ForecastResponse` добавлено обязательное поле `members` с персональными прогнозами участников: Владелец видит прогнозы всех участников, Участник — только свой.
-	* Добавлены схемы: `UserSearchResult`, `UserSearchResponse`, `MemberLimits`, `GroupLimitsResponse`, `LimitUpdateItem`, `BatchUpdateLimitsRequest`, `MemberLimitResult`, `BatchUpdateLimitsResponse`, `MemberForecast`.
-* **Backend_Core_API.yaml:**
-	* Добавлен внутренний контракт для всех модулей: `GET /api/v1/users/search`, `GET/PUT /api/v1/groups/{group_id}/limits`, `GET /api/v1/groups/{group_id}/statistics`, `GET /api/v1/groups/{group_id}/forecast`, `GET /api/v1/groups/{group_id}/history`.
-	* Добавлены схемы: `UserSearchResult`, `UserSearchResponse`, `UserLimitDetail`, `MemberLimits`, `GroupLimitsResponse`, `SetLimitRequest`, `LimitUpdateItem`, `BatchUpdateLimitsRequest`, `MemberLimitResult`, `BatchUpdateLimitsResponse`, `DailyUsageEntry`, `MemberUsageStat`, `StatisticsResponse`, `MemberForecast`, `ForecastResponse`, `AuditLogEntry`, `PaginationInfo`, `HistoryResponse`.
-* **Mobile_App_API.yaml, Backend_Core_API.yaml:**
-	* Добавлен `GET /api/v1/groups/{group_id}/periods` — список расчетных периодов группы с статусами `ACTIVE`/`ARCHIVED.
-	* Добавлены схемы `PeriodInfo` и `PeriodListResponse`.
 
-### 🔄 Изменено
-- Единицы измерения трафика во всех документах приведены к единому типу (ГБ).
-- **Use_Cases.md:**
-	- В UC-01/UC-02/UC-03 теперь явно указано состояние персональных ограничений до установки лимита.
-	- UC-13 переписан: смена периода выполняется автоматически по виртуальному времени из `TimeChangeEvent.
-- **Backend_Core_API.yaml:**
-	- `DELETE /api/v1/groups/{group_id}/members/{user_id}` заменён на `POST /api/v1/groups/{group_id}/members/{user_id}/exclude`: soft delete со статусом `EXCLUDED`, сохранением истории и записью в AuditLog.
--  **Mobile_App_API.yaml, Backend_Core_API.yaml, Generator_Service_API.yaml:**
-	- В апи-контрактах также теперь явно указано состояние персональных ограничений до установки лимита.
-- **Data_Dictionary.md:**
-	- Статус лимитов до установки добавлен в словарь данных.
-* Все REST-контракты теперь используют плоский `ErrorResponse` с полями `error_code`, `message`, `timestamp`, `trace_id` (обязательные) и опциональным `details`. 
 ---
 
 ## [0.1.0] — 25-09-2026
@@ -220,3 +188,51 @@
 		- `session_id` (UUID, unique) — идентификатор сессии авторизации между request-code и verify-code.
 		- `requested_at` — время последнего запроса кода для проверки кулдауна (60 секунд).
 	- Уточнены комментарии к полям `attempts_count` и `blocked_until`.
+
+## [0.3.1] — 04-12-2026
+### ➕ Добавлено
+* **Generator_Service_API.yaml:**
+	* Добавлена аутентификация по API-ключу для всех эндпоинтов управления генератором.
+	* Добавлены публичные эндпоинты `GET /health` и `GET /ready`.
+	* В запрос запуска аномалии добавлено обязательное поле `user_limits` — массив снимков личных лимитов пользователя для расчёта объёма аномалии.
+	* Добавлена схема `UserLimitSnapshot` в `components/schemas`.
+* **Generator_Concept_and_Architecture.md:**
+	* Уточнён сценарий аномального роста: генератор получает снимок личных лимитов и рассчитывает объём аномалии от 15 до 50% переданного лимита.
+* **Mobile_App_API.yaml:**
+	* Добавлен `GET /api/v1/users/search?phone=...` — поиск пользователя по номеру телефона для приглашения в группу.
+	* Передача прав владельца переведена на двухэтапный сценарий: добавлены `POST /api/v1/groups/{group_id}/transfer-ownership`, `POST .../{transfer_id}/accept`, `POST .../{transfer_id}/decline`, `DELETE .../{transfer_id}` и `GET .../pending`.
+	* Добавлены схемы `OwnershipTransferInfo`, `OwnershipTransferResponse`, `PendingOwnershipTransfersResponse`; `TransferPendingInfo` и `TransferPendingResponse` помечены устаревшими.
+	* Добавлен агрегированный `GET /api/v1/groups/{group_id}/limits` с ролевой фильтрацией.
+	* Добавлен `PUT /api/v1/groups/{group_id}/limits` — обновление лимитов нескольких участников за один запрос (только OWNER).
+	* В `ForecastResponse` добавлено обязательное поле `members` с персональными прогнозами участников: Владелец видит прогнозы всех участников, Участник — только свой.
+	* Добавлены схемы: `UserSearchResult`, `UserSearchResponse`, `MemberLimits`, `GroupLimitsResponse`, `LimitUpdateItem`, `BatchUpdateLimitsRequest`, `MemberLimitResult`, `BatchUpdateLimitsResponse`, `MemberForecast`.
+* **Backend_Core_API.yaml:**
+	* Добавлены операции двухэтапной передачи прав: `POST .../transfer-ownership`, `POST .../{transfer_id}/accept`, `POST .../{transfer_id}/decline`, `DELETE .../{transfer_id}` и `GET .../pending`.
+	* Добавлены схемы `OwnershipTransferInfo`, `OwnershipTransferResponse`, `PendingOwnershipTransfersResponse`.
+	* Добавлен внутренний контракт для всех модулей: `GET /api/v1/users/search`, `GET/PUT /api/v1/groups/{group_id}/limits`, `GET /api/v1/groups/{group_id}/statistics`, `GET /api/v1/groups/{group_id}/forecast`, `GET /api/v1/groups/{group_id}/history`.
+	* Добавлены схемы: `UserSearchResult`, `UserSearchResponse`, `UserLimitDetail`, `MemberLimits`, `GroupLimitsResponse`, `SetLimitRequest`, `LimitUpdateItem`, `BatchUpdateLimitsRequest`, `MemberLimitResult`, `BatchUpdateLimitsResponse`, `DailyUsageEntry`, `MemberUsageStat`, `StatisticsResponse`, `MemberForecast`, `ForecastResponse`, `AuditLogEntry`, `PaginationInfo`, `HistoryResponse`.
+* **Mobile_App_API.yaml, Backend_Core_API.yaml:**
+	* Добавлен `GET /api/v1/groups/{group_id}/periods` — список расчетных периодов группы с статусами `ACTIVE`/`ARCHIVED.
+	* Добавлены схемы `PeriodInfo` и `PeriodListResponse`.
+* **Use_Cases.md:**
+	* UC-10 переведён на двухэтапную передачу прав: инициация Владельцем, подтверждение или отклонение Участником, отмена инициатором и истечение TTL.
+* **Business_Requirements.md:**
+	* BR-17 дополнен: передача создаётся в статусе `PENDING`, действует 24 часа виртуального времени, роли меняются только после подтверждения, одновременно допускается одна ожидающая передача.
+* **Data_Dictionary.md:**
+	* Добавлена таблица `OwnershipTransfer` с полями `id`, `group_id`, `from_user_id`, `to_user_id`, `status`, `created_at`, `expires_at`, `responded_at` и статусами `PENDING`, `ACCEPTED`, `DECLINED`, `CANCELLED`, `EXPIRED`. `AuditLog` перенумерован в таблицу 18.
+
+### 🔄 Изменено
+- Единицы измерения трафика во всех документах приведены к единому типу (ГБ).
+- **Use_Cases.md:**
+	- В UC-01/UC-02/UC-03 теперь явно указано состояние персональных ограничений до установки лимита.
+	- UC-13 переписан: смена периода выполняется автоматически по виртуальному времени из `TimeChangeEvent.
+- **Backend_Core_API.yaml:**
+	- `DELETE /api/v1/groups/{group_id}/members/{user_id}` заменён на `POST /api/v1/groups/{group_id}/members/{user_id}/exclude`: soft delete со статусом `EXCLUDED`, сохранением истории и записью в AuditLog.
+	- `POST /api/v1/groups/{group_id}/transfer-ownership` теперь создаёт ожидающую передачу и возвращает `201` с `OwnershipTransferResponse` вместо немедленной передачи с `204`.
+- **Mobile_App_API.yaml:**
+	- Пути `/api/v1/groups/{group_id}/transfer` и `/transfer/accept` заменены на `/transfer-ownership` и `/transfer-ownership/{transfer_id}/accept`.
+-  **Mobile_App_API.yaml, Backend_Core_API.yaml, Generator_Service_API.yaml:**
+	- В апи-контрактах также теперь явно указано состояние персональных ограничений до установки лимита.
+- **Data_Dictionary.md:**
+	- Статус лимитов до установки добавлен в словарь данных.
+* Все REST-контракты теперь используют плоский `ErrorResponse` с полями `error_code`, `message`, `timestamp`, `trace_id` (обязательные) и опциональным `details`. 

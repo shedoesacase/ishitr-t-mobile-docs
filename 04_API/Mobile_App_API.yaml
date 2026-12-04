@@ -668,14 +668,14 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
-  /api/v1/groups/{group_id}/transfer:
+  /api/v1/groups/{group_id}/transfer-ownership:
     post:
       summary: Инициирование передачи прав Владельца
       description: |
         Первый этап передачи прав. Доступно только для Владельца.
-        Создаёт ожидание подтверждения от целевого участника (через эндпоинт /transfer/accept).
-        Если целевой участник выходит из группы до подтверждения, передача автоматически отменяется.
-        Запись в AuditLog (OWNERSHIP_TRANSFERRED) происходит только после успешного подтверждения (этап 2).
+        Создаёт запись OwnershipTransfer со статусом PENDING и TTL 24 часа
+        виртуального времени. Целевой Участник получает Push-уведомление.
+        Истёкшие передачи переводит в EXPIRED фоновый процесс Backend.
       tags:
         - Управление группой
       parameters:
@@ -691,14 +691,14 @@ paths:
             schema:
               $ref: "#/components/schemas/TransferOwnershipRequest"
       responses:
-        "200":
+        "201":
           description: Передача прав успешно инициирована.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/TransferPendingResponse"
+                $ref: "#/components/schemas/OwnershipTransferResponse"
         "400":
-          description: Ошибка валидации (например, неверный new_owner_id).
+          description: Ошибка валидации запроса.
           content:
             application/json:
               schema:
@@ -716,7 +716,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
-          description: Группа или целевой участник не найдены.
+          description: Группа или целевой Участник не найдены.
           content:
             application/json:
               schema:
@@ -734,17 +734,19 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
-  /api/v1/groups/{group_id}/transfer/accept:
+  /api/v1/groups/{group_id}/transfer-ownership/{transfer_id}/accept:
     post:
-      summary: Принятие прав Владельца
-      description: |
-        Второй этап передачи прав. Целевой участник подтверждает принятие.
-        Прежний Владелец получает роль MEMBER, целевой участник получает роль OWNER.
-        В AuditLog записывается событие: OWNERSHIP_TRANSFERRED.
+      summary: Подтверждение передачи прав Владельца
+      description: Целевой Участник подтверждает передачу. Роли меняются атомарно. Доступно только для передачи в статусе PENDING с неистёкшим сроком.
       tags:
         - Управление группой
       parameters:
         - name: group_id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: transfer_id
           in: path
           required: true
           schema:
@@ -755,7 +757,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/GroupDetailResponse"
+                $ref: "#/components/schemas/OwnershipTransferResponse"
         "401":
           description: Не авторизован.
           content:
@@ -763,19 +765,167 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "403":
-          description: Пользователь не является целевым участником ожидающей передачи.
+          description: Пользователь не является целевым Участником передачи.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Группа или передача не найдены.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: TRANSFER_NOT_PENDING или TRANSFER_EXPIRED.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Внутренняя ошибка сервера.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/groups/{group_id}/transfer-ownership/{transfer_id}/decline:
+    post:
+      summary: Отклонение передачи прав Владельца
+      description: Целевой Участник отклоняет ожидающую передачу. Роли не меняются. Доступно только для передачи в статусе PENDING с неистёкшим сроком.
+      tags:
+        - Управление группой
+      parameters:
+        - name: group_id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: transfer_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Передача отклонена.
+        "401":
+          description: Не авторизован.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Пользователь не является целевым Участником передачи.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Группа или передача не найдены.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: TRANSFER_NOT_PENDING или TRANSFER_EXPIRED.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Внутренняя ошибка сервера.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/groups/{group_id}/transfer-ownership/{transfer_id}:
+    delete:
+      summary: Отмена передачи прав инициатором
+      description: Текущий Владелец отменяет ожидающую передачу. Роли не меняются. Доступно только для передачи в статусе PENDING с неистёкшим сроком.
+      tags:
+        - Управление группой
+      parameters:
+        - name: group_id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: transfer_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Передача отменена.
+        "401":
+          description: Не авторизован.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Пользователь не является инициатором передачи.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Группа или передача не найдены.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: TRANSFER_NOT_PENDING или TRANSFER_EXPIRED.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Внутренняя ошибка сервера.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/groups/{group_id}/transfer-ownership/pending:
+    get:
+      summary: Получение списка ожидающих передач прав
+      description: |
+        Возвращает передачи со статусом PENDING, доступные текущему пользователю:
+        инициатор видит исходящие передачи, целевой Участник — адресованные ему.
+      tags:
+        - Управление группой
+      parameters:
+        - name: group_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Список ожидающих передач (может быть пустым).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PendingOwnershipTransfersResponse"
+        "401":
+          description: Не авторизован.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Пользователь не является участником группы.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
           description: Группа не найдена.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "409":
-          description: Передача не была инициирована или уже отменена (TRANSFER_NOT_PENDING).
           content:
             application/json:
               schema:
@@ -1384,7 +1534,7 @@ components:
       properties:
         new_owner_id:
           type: integer
-          description: ID целевого участника (должен быть ACTIVE MEMBER в группе).
+          description: ID целевого Участника (должен быть активным Участником группы).
           example: 124
 
     RequestCodeResponse:
@@ -1591,8 +1741,8 @@ components:
         transfer_pending:
           nullable: true
           allOf:
-            - $ref: "#/components/schemas/TransferPendingInfo"
-          description: Информация об ожидающей передаче прав, если она была инициирована.
+            - $ref: "#/components/schemas/OwnershipTransferInfo"
+          description: Ожидающая передача прав (PENDING), если она инициирована; иначе null.
         members:
           type: array
           description: Список активных участников группы.
@@ -1714,6 +1864,8 @@ components:
 
     TransferPendingInfo:
       type: object
+      deprecated: true
+      description: Устаревшая схема. Для ожидающей передачи используйте OwnershipTransferInfo.
       required:
         - from_user_id
         - to_user_id
@@ -1735,6 +1887,8 @@ components:
 
     TransferPendingResponse:
       type: object
+      deprecated: true
+      description: Устаревшая схема. Используйте OwnershipTransferResponse.
       required:
         - group_id
         - transfer
@@ -1744,6 +1898,82 @@ components:
           example: 7
         transfer:
           $ref: "#/components/schemas/TransferPendingInfo"
+
+    OwnershipTransferInfo:
+      type: object
+      required:
+        - transfer_id
+        - group_id
+        - from_user_id
+        - to_user_id
+        - status
+        - created_at
+        - expires_at
+      properties:
+        transfer_id:
+          type: integer
+          description: Идентификатор передачи (OwnershipTransfer.id).
+          example: 3
+        group_id:
+          type: integer
+          description: Идентификатор семейной группы.
+          example: 7
+        from_user_id:
+          type: integer
+          description: ID инициатора передачи — текущего Владельца.
+          example: 42
+        to_user_id:
+          type: integer
+          description: ID целевого Участника (будущего Владельца).
+          example: 124
+        status:
+          type: string
+          enum: [PENDING, ACCEPTED, DECLINED, CANCELLED, EXPIRED]
+          description: Текущий статус передачи.
+          example: PENDING
+        created_at:
+          type: string
+          format: date-time
+          description: Время инициирования передачи по виртуальному времени системы.
+          example: "2026-12-03T10:30:00Z"
+        expires_at:
+          type: string
+          format: date-time
+          description: Дедлайн подтверждения — created_at + 24 часа виртуального времени.
+          example: "2026-12-04T10:30:00Z"
+        responded_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Время завершения передачи (принятие, отклонение, отмена или истечение TTL). null для статуса PENDING.
+          example: null
+
+    OwnershipTransferResponse:
+      type: object
+      required:
+        - group_id
+        - transfer
+      properties:
+        group_id:
+          type: integer
+          example: 7
+        transfer:
+          $ref: "#/components/schemas/OwnershipTransferInfo"
+
+    PendingOwnershipTransfersResponse:
+      type: object
+      required:
+        - group_id
+        - transfers
+      properties:
+        group_id:
+          type: integer
+          example: 7
+        transfers:
+          type: array
+          description: Ожидающие передачи (PENDING), доступные текущему пользователю. Может быть пустым.
+          items:
+            $ref: "#/components/schemas/OwnershipTransferInfo"
 
     ContactsResponse:
       type: object
