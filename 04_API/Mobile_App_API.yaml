@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Mobile App API
   description: "API мобильного приложения (Модули: Авторизация, Профиль, Управление группой и лимитами)."
-  version: 1.0.0
+  version: 01.12.2026
 
 servers:
   - url: http://localhost:8080
@@ -239,6 +239,34 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Не авторизован / access-токен невалиден.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Внутренняя ошибка сервера.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/packages:
+    get:
+      summary: Получение списка доступных тарифов
+      description: |
+        Возвращает каталог тарифных планов с названием и общим объёмом трафика и минут.
+        Используется Владельцем для выбора нового тарифа группы (UC-24).
+      tags:
+        - Тарифы
+      responses:
+        "200":
+          description: Список тарифов успешно получен.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PackageListResponse"
         "401":
           description: Не авторизован / access-токен невалиден.
           content:
@@ -1114,6 +1142,130 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
 
 
+  /api/v1/groups/{group_id}/subscription:
+    get:
+      summary: Получение текущего тарифа группы
+      description: |
+        Возвращает действующий тариф группы и границы текущего расчётного периода.
+        Доступно активным участникам группы.
+      tags:
+        - Управление группой
+      parameters:
+        - name: group_id
+          in: path
+          required: true
+          description: Идентификатор семейной группы.
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Данные подписки успешно получены.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubscriptionResponse"
+        "401":
+          description: Не авторизован.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Пользователь не является участником данной группы.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Группа не найдена.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Группа расформирована (GROUP_DISBANDED).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Внутренняя ошибка сервера.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+    put:
+      summary: Смена тарифа группы
+      description: |
+        Немедленная смена тарифа семейной группы. Доступно только Владельцу (OWNER).
+
+        Новый тариф применяется сразу: `package_id` в текущей `GroupSubscription`
+        изменяется, остаток общего пакета пересчитывается как объём нового тарифа
+        минус уже израсходованные трафик и минуты (не может быть отрицательным),
+        индивидуальные лимиты ограничиваются 100% нового объёма. Даты расчётного
+        периода не изменяются. В AuditLog записывается действие `PACKAGE_CHANGED`
+        с деталями старого и нового тарифа.
+      tags:
+        - Управление группой
+      parameters:
+        - name: group_id
+          in: path
+          required: true
+          description: Идентификатор семейной группы.
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubscriptionChangeRequest"
+      responses:
+        "200":
+          description: Тариф изменён, возвращены обновлённые данные подписки.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubscriptionResponse"
+        "400":
+          description: Ошибка валидации тела запроса.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Не авторизован.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Только Владелец может сменить тариф (NOT_GROUP_OWNER).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Группа или тариф не найдены (GROUP_NOT_FOUND, PACKAGE_NOT_FOUND).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Конфликт PACKAGE_ALREADY_ACTIVE, GROUP_DISBANDED.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Внутренняя ошибка сервера.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+
   /api/v1/groups/{group_id}/periods:
     get:
       summary: Получение списка расчетных периодов группы
@@ -1824,6 +1976,44 @@ components:
           description: NOT_SET — лимит не задан (до первой установки действует 100% пакета без персональных ограничений). ACTIVE — потребление разрешено. BLOCKED — доступ заблокирован.
           example: NOT_SET
 
+    PackageCatalogItem:
+      type: object
+      description: Тариф из каталога доступных планов (ServicePackage).
+      required:
+        - package_id
+        - name
+        - total_traffic_gb
+        - total_minutes
+      properties:
+        package_id:
+          type: integer
+          description: ID тарифа.
+          example: 100
+        name:
+          type: string
+          description: Название тарифа.
+          example: "Бюджетный"
+        total_traffic_gb:
+          type: number
+          format: double
+          description: Общий объём трафика на группу в ГБ.
+          example: 63.31
+        total_minutes:
+          type: integer
+          description: Общий объём минут на группу.
+          example: 455
+
+    PackageListResponse:
+      type: object
+      required:
+        - packages
+      properties:
+        packages:
+          type: array
+          description: Доступные тарифные планы.
+          items:
+            $ref: "#/components/schemas/PackageCatalogItem"
+
     PackageInfo:
       type: object
       required:
@@ -1861,6 +2051,41 @@ components:
           format: date-time
           description: Конец текущего расчётного периода (UTC).
           example: "2026-11-30T23:59:59Z"
+
+    SubscriptionChangeRequest:
+      type: object
+      required:
+        - package_id
+      properties:
+        package_id:
+          type: integer
+          description: ID нового тарифа (ServicePackage).
+          example: 100
+
+    SubscriptionInfo:
+      type: object
+      required:
+        - group_id
+        - current_package
+      properties:
+        group_id:
+          type: integer
+          description: Идентификатор семейной группы.
+          example: 7
+        current_package:
+          $ref: "#/components/schemas/PackageInfo"
+
+    SubscriptionResponse:
+      type: object
+      required:
+        - group_id
+        - subscription
+      properties:
+        group_id:
+          type: integer
+          example: 7
+        subscription:
+          $ref: "#/components/schemas/SubscriptionInfo"
 
     TransferPendingInfo:
       type: object
@@ -2274,7 +2499,7 @@ components:
           example: 42
         action_type:
           type: string
-          enum: [ADD_MEMBER, REMOVE_MEMBER, CHANGE_LIMIT, TRANSFER_OWNERSHIP, DISBAND_GROUP, GROUP_CREATED, MEMBER_ADDED, MEMBER_EXCLUDED, MEMBER_LEFT, LIMIT_CHANGED, OWNERSHIP_TRANSFERRED, GROUP_DISBANDED]
+          enum: [ADD_MEMBER, REMOVE_MEMBER, CHANGE_LIMIT, TRANSFER_OWNERSHIP, DISBAND_GROUP, GROUP_CREATED, MEMBER_ADDED, MEMBER_EXCLUDED, MEMBER_LEFT, LIMIT_CHANGED, PACKAGE_CHANGED, OWNERSHIP_TRANSFERRED, GROUP_DISBANDED]
           example: CHANGE_LIMIT
         target_user_id:
           type: integer

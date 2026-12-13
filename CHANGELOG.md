@@ -5,6 +5,8 @@
 ---
 ## Неопубликованное
 
+
+
 ---
 
 ## [0.1.0] — 25-09-2026
@@ -236,3 +238,27 @@
 - **Data_Dictionary.md:**
 	- Статус лимитов до установки добавлен в словарь данных.
 * Все REST-контракты теперь используют плоский `ErrorResponse` с полями `error_code`, `message`, `timestamp`, `trace_id` (обязательные) и опциональным `details`. 
+
+## [0.3.2] — 13-12-2026
+### ➕ Добавлено
+* **Use_Cases.md:**
+	* Добавлен UC-19 «Смена тарифа семейной группы».
+* **Mobile_App_API.yaml:**
+	* Добавлены `GET /api/v1/packages`, `GET /api/v1/groups/{group_id}/subscription` и `PUT /api/v1/groups/{group_id}/subscription`.
+	* Добавлены схемы `PackageCatalogItem`, `PackageListResponse`, `SubscriptionChangeRequest`, `SubscriptionInfo`, `SubscriptionResponse`.
+	* В `AuditLogEntry.action_type` добавлено значение `PACKAGE_CHANGED`.
+* **Backend_Core_API.yaml:**
+	* Добавлены `GET /api/v1/groups/{group_id}/subscription` и `PUT /api/v1/groups/{group_id}/subscription`.
+	* Добавлены схемы `SubscriptionChangeRequest`, `SubscriptionInfo`, `SubscriptionResponse`.
+	* В `AuditLogEntry.action_type` добавлено значение `PACKAGE_CHANGED`.
+* **Data_Dictionary.md:**
+	* В `AuditLog` добавлено действие `PACKAGE_CHANGED`.
+* **Requirements_Traceability_Matrix.md:**
+	* Добавлена матрица трассировки требований.
+
+### 🔄 Изменено
+* **Business_Requirements.md:**
+	* BR-23 переведён на немедленную смену тарифа: без отложенного применения, с пересчётом общего пакета и ограничением индивидуальных лимитов.
+* **Data_Dictionary.md:**
+	* Обновлено описание таблиц `GroupSubscription` и `AuditLog`: смена тарифа применяется сразу и фиксируется в истории.
+* Множество мелких исправлений неточностей и несоответствий.

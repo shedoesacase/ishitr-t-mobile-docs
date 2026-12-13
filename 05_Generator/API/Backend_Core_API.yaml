@@ -975,6 +975,131 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /api/v1/groups/{group_id}/subscription:
+    get:
+      summary: Получить текущий тариф группы
+      description: |
+        Возвращает действующий тариф группы и границы текущего расчётного периода.
+        Админский контракт: данные не фильтруются по роли вызывающего.
+      tags:
+        - Семейные группы
+      parameters:
+        - name: group_id
+          in: path
+          required: true
+          description: Уникальный идентификатор группы
+          schema:
+            type: integer
+            example: 100
+      responses:
+        '200':
+          description: Успешный ответ с данными подписки
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionResponse'
+        '401':
+          description: Неавторизованный запрос
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Недостаточно прав
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Группа не найдена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Группа расформирована (GROUP_DISBANDED)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Внутренняя ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    put:
+      summary: Сменить тариф группы
+      description: |
+        Немедленная смена тарифа семейной группы. Доступно только Владельцу.
+
+        Новый тариф применяется сразу: package_id в текущей GroupSubscription
+        изменяется, остаток общего пакета пересчитывается как объём нового тарифа
+        минус уже израсходованные трафик и минуты (не может быть отрицательным),
+        индивидуальные лимиты ограничиваются 100% нового объёма. Даты расчётного
+        периода не изменяются. В AuditLog записывается действие PACKAGE_CHANGED
+        с деталями старого и нового тарифа.
+      tags:
+        - Семейные группы
+      parameters:
+        - name: group_id
+          in: path
+          required: true
+          description: Уникальный идентификатор группы
+          schema:
+            type: integer
+            example: 100
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubscriptionChangeRequest'
+      responses:
+        '200':
+          description: Тариф изменён, возвращены обновлённые данные подписки
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionResponse'
+        '400':
+          description: Ошибка валидации тела запроса
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Неавторизованный запрос
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Только Владелец может сменить тариф (NOT_GROUP_OWNER)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Группа или тариф не найдены (GROUP_NOT_FOUND, PACKAGE_NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Конфликт PACKAGE_ALREADY_ACTIVE, GROUP_DISBANDED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Внутренняя ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /api/v1/groups/{group_id}/periods:
     get:
       summary: Получить список расчетных периодов группы
@@ -1342,6 +1467,53 @@ components:
           description: Объем минут
           minimum: 0
           example: 455
+
+    SubscriptionChangeRequest:
+      type: object
+      required:
+        - package_id
+      properties:
+        package_id:
+          type: integer
+          description: ID нового тарифа (ServicePackage)
+          example: 100
+
+    SubscriptionInfo:
+      type: object
+      required:
+        - group_id
+        - current_package
+        - period_start
+        - period_end
+      properties:
+        group_id:
+          type: integer
+          description: Идентификатор семейной группы
+          example: 7
+        current_package:
+          $ref: '#/components/schemas/ServicePackage'
+        period_start:
+          type: string
+          format: date-time
+          description: Начало текущего расчётного периода
+          example: "2026-11-01T00:00:00Z"
+        period_end:
+          type: string
+          format: date-time
+          description: Конец текущего расчётного периода
+          example: "2026-11-30T23:59:59Z"
+
+    SubscriptionResponse:
+      type: object
+      required:
+        - group_id
+        - subscription
+      properties:
+        group_id:
+          type: integer
+          example: 7
+        subscription:
+          $ref: '#/components/schemas/SubscriptionInfo'
 
     GroupCreateRequest:
       type: object
@@ -1869,7 +2041,7 @@ components:
           example: 42
         action_type:
           type: string
-          enum: [ADD_MEMBER, REMOVE_MEMBER, CHANGE_LIMIT, TRANSFER_OWNERSHIP, DISBAND_GROUP, GROUP_CREATED, MEMBER_ADDED, MEMBER_EXCLUDED, MEMBER_LEFT, LIMIT_CHANGED, OWNERSHIP_TRANSFERRED, GROUP_DISBANDED]
+          enum: [ADD_MEMBER, REMOVE_MEMBER, CHANGE_LIMIT, TRANSFER_OWNERSHIP, DISBAND_GROUP, GROUP_CREATED, MEMBER_ADDED, MEMBER_EXCLUDED, MEMBER_LEFT, LIMIT_CHANGED, PACKAGE_CHANGED, OWNERSHIP_TRANSFERRED, GROUP_DISBANDED]
           example: CHANGE_LIMIT
         target_user_id:
           type: integer
