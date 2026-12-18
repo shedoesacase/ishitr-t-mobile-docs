@@ -1353,6 +1353,11 @@ components:
           type: string
           description: Номер телефона в международном формате
           example: "+79991234567"
+        name:
+          type: string
+          nullable: true
+          description: Имя пользователя
+          example: "Анна Иванова"
         group_id:
           type: integer
           nullable: true
@@ -1398,6 +1403,11 @@ components:
         group_id:
           type: integer
           example: 100
+        name:
+          type: string
+          nullable: true
+          description: Название семейной группы
+          example: "Семья Ивановых"
         owner_id:
           type: integer
           description: ID пользователя-владельца группы (FK на User)

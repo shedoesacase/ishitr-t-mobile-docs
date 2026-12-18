@@ -523,6 +523,69 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /api/v1/generator/events/duplicate:
+    post:
+      summary: Публикация нескольких копий одного события (проверка идемпотентности)
+      description: |
+        Публикует `repeat_count` копий одного события потребления с одинаковым `event_id`
+        и текущим виртуальным временем. Используется для демонстрации BR-04: Backend
+        должен обработать только первую копию, остальные игнорируются как повторные.
+      tags:
+        - События
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DuplicateEventsRequest'
+      responses:
+        '401':
+          description: Отсутствует или неверный формат API-ключа
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: API-ключ недействителен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '200':
+          description: Копии события опубликованы
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: published
+                  event_id:
+                    type: string
+                    format: uuid
+                    description: Общий event_id для всех отправленных копий.
+                  user_id:
+                    type: integer
+                  resource_type:
+                    type: string
+                  amount:
+                    type: number
+                  repeat_count:
+                    type: integer
+        '400':
+          description: Ошибка валидации данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Внутренняя ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /api/v1/generator/events/delayed:
     post:
       summary: Отправка запоздалого события
@@ -813,6 +876,32 @@ components:
           description: Объём списания (ГБ для TRAFFIC, минуты для MINUTES)
           example: 0.5
 
+    DuplicateEventsRequest:
+      type: object
+      description: Запрос на публикацию нескольких копий одного события для проверки идемпотентности (BR-04).
+      required:
+        - user_id
+        - resource_type
+        - amount
+        - repeat_count
+      properties:
+        user_id:
+          type: integer
+        resource_type:
+          type: string
+          enum: [TRAFFIC, MINUTES]
+        amount:
+          type: number
+          minimum: 0.01
+          description: Объём одной копии события (ГБ для TRAFFIC, минуты для MINUTES)
+          example: 0.5
+        repeat_count:
+          type: integer
+          minimum: 2
+          maximum: 50
+          description: Количество копий события с одинаковым event_id
+          example: 5
+
     DelayedEventRequest:
       type: object
       required:
@@ -884,6 +973,11 @@ components:
           enum: [BACKGROUND, ANOMALY]
           description: Тип задачи. BACKGROUND — фоновая генерация, ANOMALY — аномальный скачок потребления.
           example: BACKGROUND
+        started_at:
+          type: string
+          format: date-time
+          description: Виртуальное время запуска генерации
+          example: "2026-11-20T15:30:00+03:00"
 
     ErrorResponse:
       type: object

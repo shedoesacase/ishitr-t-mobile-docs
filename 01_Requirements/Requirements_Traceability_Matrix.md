@@ -3,7 +3,7 @@
 | Код     | Источник                               | Версия / состав                          |
 | ------- | -------------------------------------- | ---------------------------------------- |
 | **BR**  | `Business_Requirements.md`             | BR-01 … BR-23 (23 правила)               |
-| **UC**  | `Use_Cases.md`                         | UC-01 … UC-17 + **UC-24** (18 сценариев) |
+| **UC**  | `Use_Cases.md`                         | UC-01 … UC-18 (18 сценариев) |
 | **MA**  | `Mobile_App_API.yaml`                  | Mobile App API  — **29 операций**        |
 | **BC**  | `Backend_Core_API.yaml`                | Backend Core API  — **28 операций**      |
 | **GEN** | `Generator_Service_API.yaml`           | Generator Service API  — **15 операций** |
@@ -15,8 +15,12 @@
 
 - Пути сокращены: префикс `/api/v1` опущен, `{g}` = `group_id`, `{u}` = `user_id`, `{t}` = `transfer_id`, `{p}` = `package_id`.
 - Идентификаторы операций `MA-xx / BC-xx / GEN-xx` — сквозные, определены в разд. 4.
-- Статусы: ✅ покрыто · ⚠️ покрыто частично / есть остаточное расхождение · ❌ не покрыто · ➖ неприменимо · **(т)** — сервис участвует только как тестовый драйвер.
-- `R-xx` — остаточные замечания (разд. 6).
+- Статусы:
+	- ✅ покрыто
+	- ⚠️ покрыто частично / есть остаточное расхождение
+	- ❌ не покрыто
+	- ➖ неприменимо 
+	- **(т)** — сервис участвует только как тестовый драйвер.
 
 ## 3. Основная матрица: BR → UC → API
 
@@ -24,13 +28,13 @@
 | --------- | ----------------------------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------- |
 | **BR-01** | Участие только в одной группе                                                             | UC-01, UC-03 (освобождение: UC-09, UC-12) | `GET /contacts`; `GET /users/search`; `POST /groups`; `POST /groups/{g}/members`                        | `POST /groups`; `POST …/members`; `GET /users/search`; `GET /users`    | ➖                                                                         | ✅                                   |
 | **BR-02** | Один владелец в группе                                                                    | UC-01, UC-10, UC-11                       | `POST /groups`; `POST …/transfer-ownership`; `…/{t}/accept`; `owner_id`                                 | `POST /groups`; `POST …/transfer-ownership`; `…/{t}/accept`            | ➖                                                                         | ✅                                   |
-| **BR-03** | Мгновенное применение лимита, блокировка при `limit < used`                               | UC-02 (5a), UC-05 (3a), UC-24 (5)         | `PUT …/members/{u}/limits`; `PUT /groups/{g}/limits`; `PUT /groups/{g}/subscription` → `status=BLOCKED` | `PUT /groups/{g}/limits`; `PUT /groups/{g}/subscription`               | `POST /events/instant-deduct` (т)                                         | ✅                                   |
+| **BR-03** | Мгновенное применение лимита, блокировка при `limit < used`                               | UC-02 (5a), UC-05 (3a), UC-18 (5)         | `PUT …/members/{u}/limits`; `PUT /groups/{g}/limits`; `PUT /groups/{g}/subscription` → `status=BLOCKED` | `PUT /groups/{g}/limits`; `PUT /groups/{g}/subscription`               | `POST /events/instant-deduct` (т)                                         | ✅                                   |
 | **BR-04** | Идемпотентность по `event_id`                                                             | UC-04 (2a), UC-05 (2a)                    | ➖                                                                                                       | обработчик брокера                                                     | `POST /events/instant-deduct`; `POST /events/delayed` (`event_id`)        | ✅                                   |
 | **BR-05** | Пользовательские пороги + порог общего пакета; исчерпание — всегда                        | UC-07                                     | **нет**                                                                                                 | **нет**                                                                | `POST /events/instant-deduct` (т)                                         | ❌ Не реализован сервис уведомлений  |
 | **BR-06** | Прогноз = остаток / Σ среднесуточного, независимо по ресурсам                             | UC-06                                     | `GET /groups/{g}/forecast` (`members[]`, `is_reliable`)                                                 | `GET /groups/{g}/forecast`                                             | `…/background/user/start`; `…/all/start`; `time/accelerate` (т)           | ✅                                   |
 | **BR-07** | Календарный месяц, сброс счётчиков, сгорание остатка, нумерация с 01.2026                 | UC-13, UC-14, UC-06                       | `GET /groups/{g}/periods`; `GET …/statistics?period_id`; `PackageInfo.period_*`                         | `GET /groups/{g}/periods`; `GET …/statistics`; `GET …/subscription`    | `GET /time`; `POST /time/accelerate`; `/reset` (т)                        | ✅                                   |
 | **BR-08** | Выход: лимит аннулируется, израсходованное не возвращается, история сохраняется           | UC-09, UC-12                              | `POST /groups/{g}/leave`; `POST …/members/{u}/exclude`                                                  | `POST /groups/{g}/leave`; `POST …/members/{u}/exclude`                 | ➖                                                                         | ✅                                   |
-| **BR-09** | Аудит действий с участниками, лимитами, ролями, тарифом                                   | UC-01, 02, 03, 09, 10, 11, 12, 15, 24     | `GET /groups/{g}/history` (`AuditLogEntry`, `PACKAGE_CHANGED`)                                          | `GET /groups/{g}/history`                                              | ➖                                                                         | ✅                                   |
+| **BR-09** | Аудит действий с участниками, лимитами, ролями, тарифом                                   | UC-01, 02, 03, 09, 10, 11, 12, 15, 18     | `GET /groups/{g}/history` (`AuditLogEntry`, `PACKAGE_CHANGED`)                                          | `GET /groups/{g}/history`                                              | ➖                                                                         | ✅                                   |
 | **BR-10** | Владелец — вся история; участник — только свои лимиты                                     | UC-15                                     | `GET /groups/{g}/history`                                                                               | `GET …/history`                                                        | ➖                                                                         | ✅                                   |
 | **BR-11** | Группа **1–4** человека включая владельца                                                 | UC-01 (2a), UC-03 (1a)                    | `POST /groups` (`member_ids` 1..3); `GROUP_FULL`; `member_count` **2..4**                               | `POST /groups` (1..3); `FamilyGroup.members_count` **2..4**            | ➖                                                                         | ✅                                   |
 | **BR-12** | Владелец видит всех по дням + общую; участник — только себя                               | UC-14, UC-06                              | `GET …/statistics`; `GET …/forecast`; `GET /groups/{g}/limits` (OWNER/MEMBER)                           | админские аналоги без фильтрации                                       | `…/background/user/start` (т)                                             | ✅                                   |
@@ -44,7 +48,7 @@
 | **BR-20** | Код «0000», TTL 3 мин, кулдаун 60 с, 3 попытки → 5 мин                                    | UC-16                                     | `POST /auth/request-code`; `POST /auth/verify-code`; `PATCH /users/me`; `POST /auth/refresh`            | `POST /users`                                                          | ➖                                                                         | ✅                                   |
 | **BR-21** | Выход из аккаунта                                                                         | UC-17                                     | `POST /auth/logout`                                                                                     | ➖                                                                      | ➖                                                                         | ✅                                   |
 | **BR-22** | Исключение владельцем; себя — нельзя                                                      | UC-12                                     | `POST …/members/{u}/exclude` → 409 `CANNOT_EXCLUDE_SELF`                                                | `POST …/members/{u}/exclude` → 409                                     | ➖                                                                         | ✅                                   |
-| **BR-23** | Немедленная смена тарифа, пересчёт остатка, лимиты ≤100 % нового объёма                   | **UC-24**                                 | `GET /packages`; `GET/PUT /groups/{g}/subscription`; `PACKAGE_CHANGED`                                  | `GET /tariffs`; `GET /tariffs/{p}`; `GET/PUT /groups/{g}/subscription` | ➖                                                                         | ✅                                   |
+| **BR-23** | Немедленная смена тарифа, пересчёт остатка, лимиты ≤100 % нового объёма                   | **UC-18**                                 | `GET /packages`; `GET/PUT /groups/{g}/subscription`; `PACKAGE_CHANGED`                                  | `GET /tariffs`; `GET /tariffs/{p}`; `GET/PUT /groups/{g}/subscription` | ➖                                   | ✅                                   |
 
 ## 4. Обратная трассировка: API → UC → BR
 
@@ -58,7 +62,7 @@
 | MA-04 | `POST /auth/logout`                     | UC-17 (4–7, 5a)                           | BR-21                 |
 | MA-05 | `GET /users/me`                         | UC-16 (постусловие), UC-17 (меню профиля) | BR-20 (косв.)         |
 | MA-06 | `PATCH /users/me`                       | UC-16 (4a)                                | BR-20 (косв.)         |
-| MA-07 | `GET /packages`                         | UC-24 (2)                                 | BR-23                 |
+| MA-07 | `GET /packages`                         | UC-18 (2)                                 | BR-23                 |
 | MA-08 | `GET /groups/me`                        | UC-01/02/03/09/12/24 (главный экран)      | BR-01, 03, 11, 12     |
 | MA-09 | `POST /groups`                          | UC-01 (1–7, 2a, 4a)                       | BR-01, 02, 09, 11, 13 |
 | MA-10 | `GET /contacts`                         | UC-03 (2–4)                               | BR-01, 19             |
@@ -75,8 +79,8 @@
 | MA-21 | `POST /groups/{g}/disband`              | UC-11 (1–7, 4a)                           | BR-09, 18             |
 | MA-22 | `GET /groups/{g}/limits`                | UC-02 (1), UC-14                          | BR-12, 13, 14         |
 | MA-23 | `PUT /groups/{g}/limits`                | UC-02                                     | BR-03, 09, 13, 14     |
-| MA-24 | `GET /groups/{g}/subscription`          | UC-24 (2, 7)                              | BR-23, 07             |
-| MA-25 | `PUT /groups/{g}/subscription`          | UC-24 (3–7, 4a–4d)                        | BR-23, 03, 09, 13     |
+| MA-24 | `GET /groups/{g}/subscription`          | UC-18 (2, 7)                              | BR-23, 07             |
+| MA-25 | `PUT /groups/{g}/subscription`          | UC-18 (3–7, 4a–4d)                        | BR-23, 03, 09, 13     |
 | MA-26 | `GET /groups/{g}/periods`               | UC-13 (8), UC-14 (выбор периода)          | BR-07                 |
 | MA-27 | `GET /groups/{g}/statistics`            | UC-14 (1–5, 3a)                           | BR-07, 12, 14         |
 | MA-28 | `GET /groups/{g}/forecast`              | UC-06 (1–5, 2a)                           | BR-06, 07, 12, 14     |
@@ -87,8 +91,8 @@
 | ID    | Метод и путь                            | UC                                | BR                    |
 | ----- | --------------------------------------- | --------------------------------- | --------------------- |
 | BC-01 | `POST /tariffs`                         | **нет UC** (подготовка стенда)    | BR-23 (справочник)    |
-| BC-02 | `GET /tariffs`                          | UC-24 (2, через MA-07)            | BR-23                 |
-| BC-03 | `GET /tariffs/{p}`                      | UC-24 (4, проверка существования) | BR-23                 |
+| BC-02 | `GET /tariffs`                          | UC-18 (2, через MA-07)            | BR-23                 |
+| BC-03 | `GET /tariffs/{p}`                      | UC-18 (4, проверка существования) | BR-23                 |
 | BC-04 | `POST /users`                           | UC-16 (4, авторегистрация)        | BR-20                 |
 | BC-05 | `GET /users`                            | **нет UC** (дашборд)              | BR-01 (справочно)     |
 | BC-06 | `GET /users/active`                     | **нет UC** (служебный для GEN-12) | —                     |
@@ -108,8 +112,8 @@
 | BC-20 | `GET /users/search`                     | UC-03 (2a, внутренний)            | BR-19                 |
 | BC-21 | `GET /groups/{g}/limits`                | UC-02 (1)                         | BR-12, 13, 14         |
 | BC-22 | `PUT /groups/{g}/limits`                | UC-02                             | BR-03, 09, 13, 14     |
-| BC-23 | `GET /groups/{g}/subscription`          | UC-24                             | BR-23, 07             |
-| BC-24 | `PUT /groups/{g}/subscription`          | UC-24                             | BR-23, 03, 09, 13     |
+| BC-23 | `GET /groups/{g}/subscription`          | UC-18                             | BR-23, 07             |
+| BC-24 | `PUT /groups/{g}/subscription`          | UC-18                             | BR-23, 03, 09, 13     |
 | BC-25 | `GET /groups/{g}/periods`               | UC-13                             | BR-07                 |
 | BC-26 | `GET /groups/{g}/statistics`            | UC-14                             | BR-07, 12, 14         |
 | BC-27 | `GET /groups/{g}/forecast`              | UC-06                             | BR-06, 12, 14         |
@@ -156,4 +160,4 @@
 | UC-15     | Просмотр истории изменений        | BR-09, 10             | MA-29, BC-28                           | ✅                                   |
 | UC-16     | Авторизация                       | BR-20                 | MA-01, MA-02, MA-06, BC-04             | ✅                                   |
 | UC-17     | Выход из аккаунта                 | BR-21                 | MA-04                                  | ✅                                   |
-| **UC-24** | **Смена тарифа группы**           | BR-23, 03, 09, 13     | MA-07, MA-24, MA-25, BC-02/03/23/24    | ✅                                   |
+| **UC-18** | **Смена тарифа группы**           | BR-23, 03, 09, 13     | MA-07, MA-24, MA-25, BC-02/03/23/24    | ✅                                   |
